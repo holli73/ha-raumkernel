@@ -38,10 +38,12 @@ from homeassistant.const import ATTR_ENTITY_ID, STATE_UNAVAILABLE, STATE_UNKNOWN
 from homeassistant.core import Event, HomeAssistant, callback
 from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.event import async_call_later, async_track_state_change_event
+from homeassistant.helpers.network import NoURLAvailableError, get_url
 from homeassistant.helpers.storage import Store
 from homeassistant.util import dt as dt_util
 
 from .const import ATTR_BRIDGE_TARGET, CONF_SONOS_ENTITIES, DOMAIN
+from .relay import StreamRelay
 
 if TYPE_CHECKING:
     from .api import RaumfeldApiClient
@@ -83,6 +85,30 @@ def _sonos_uri(uri: str, radio: bool) -> str:
     return uri
 
 
+def bridge_identity(hass: HomeAssistant, target: str) -> tuple[str, str]:
+    """Stable unique id part and display name for a bridged Sonos."""
+    reg_entry = er.async_get(hass).async_get(target)
+    base_name = None
+    if reg_entry:
+        base_name = reg_entry.name or reg_entry.original_name
+    if not base_name and (st := hass.states.get(target)):
+        base_name = st.name
+    base_name = base_name or target.split(".", 1)[-1]
+    uid = reg_entry.unique_id if reg_entry else target
+    return uid, base_name
+
+
+def bridge_device_info(hass: HomeAssistant, target: str) -> dict[str, Any]:
+    """Device info shared by the proxy player and its offset slider."""
+    uid, base_name = bridge_identity(hass, target)
+    return {
+        "identifiers": {(DOMAIN, f"sonos_bridge_{uid}")},
+        "name": f"{base_name} (Raumfeld)",
+        "manufacturer": "Sonos",
+        "model": "Raumfeld zone bridge",
+    }
+
+
 class SonosBridgeManager:
     """Keeps attached Sonos proxies in step with their Raumfeld anchor room."""
 
@@ -92,6 +118,9 @@ class SonosBridgeManager:
         self.hass = hass
         self.entry = entry
         self.client = client
+        self.relay = StreamRelay(hass)
+        # sonos entity_id -> sync offset in seconds (negative = Sonos earlier)
+        self.offsets: dict[str, float] = {}
         self.targets: list[str] = list(entry.options.get(CONF_SONOS_ENTITIES, []))
         self._store: Store = Store(
             hass, STORAGE_VERSION, f"{DOMAIN}.sonos_bridge.{entry.entry_id}"
@@ -124,9 +153,26 @@ class SonosBridgeManager:
         for sonos, anchor in data.get("attached", {}).items():
             if sonos in self.targets:
                 self._attached[sonos] = anchor
+        self.offsets = {
+            s: float(v) for s, v in data.get("offsets", {}).items() if s in self.targets
+        }
 
     def _save(self) -> None:
-        self._store.async_delay_save(lambda: {"attached": dict(self._attached)}, 1.0)
+        self._store.async_delay_save(
+            lambda: {"attached": dict(self._attached), "offsets": dict(self.offsets)},
+            1.0,
+        )
+
+    @callback
+    def set_offset(self, sonos: str, offset_s: float) -> None:
+        """Change the sync offset; re-start the stream so it takes effect."""
+        self.offsets[sonos] = offset_s
+        self._save()
+        if anchor := self._attached.get(sonos):
+            targets = self.attached_to(anchor)
+            if targets:
+                self._sent.pop(targets[0], None)
+            self.schedule_sync(anchor, delay=0.5)
 
     @callback
     def async_unload(self) -> None:
@@ -252,8 +298,13 @@ class SonosBridgeManager:
         # The update may concern any room of a zone; anchors in it must follow.
         room = self.rooms.get(room_udn)
         udns = self._zone_udns(room) if room else {room_udn}
-        for anchor in {a for a in self._attached.values() if a in udns}:
-            self.schedule_sync(anchor)
+        for sonos, anchor in list(self._attached.items()):
+            if anchor in udns:
+                self.schedule_sync(anchor)
+                # Title, artwork and buttons of the proxy follow the zone.
+                proxy = self.proxies.get(sonos)
+                if proxy and proxy.hass and proxy.entity_id:
+                    proxy.async_write_ha_state()
 
     @callback
     def schedule_sync(self, anchor_udn: str, delay: float = SYNC_DEBOUNCE_S) -> None:
@@ -333,10 +384,25 @@ class SonosBridgeManager:
                 await self._call(service, coordinator)
             self._set_status(targets, STATUS_IDLE)
 
+    def _relayed_uri(self, coordinator: str, uri: str) -> str | None:
+        """Relay URL (on HA) applying the coordinator's sync offset, if any."""
+        offset = self.offsets.get(coordinator, 0.0)
+        if not offset:
+            return None
+        try:
+            base = get_url(
+                self.hass, allow_external=False, allow_cloud=False, allow_ip=True
+            )
+        except NoURLAvailableError:
+            _LOGGER.warning("Sonos bridge: no internal HA URL, offset not applied")
+            return None
+        return base.rstrip("/") + self.relay.create(uri, offset)
+
     async def _start(
         self, coordinator: str, anchor: Any, uri: str, radio: bool
     ) -> None:
-        sonos_uri = _sonos_uri(uri, radio)
+        play_uri = (self._relayed_uri(coordinator, uri) if radio else None) or uri
+        sonos_uri = _sonos_uri(play_uri, radio)
         _LOGGER.info("Sonos bridge: %s ← %s (%s)", coordinator, sonos_uri, anchor.name)
         self._sent[coordinator] = uri
         self._sent_at[coordinator] = self.hass.loop.time()
@@ -365,6 +431,8 @@ class SonosBridgeManager:
         updated = anchor.media_position_updated_at
         if anchor.state == MediaPlayerState.PLAYING and updated:
             position += (dt_util.utcnow() - updated).total_seconds()
+        # Negative offset = Sonos lags → seek it further ahead.
+        position -= self.offsets.get(sonos, 0.0)
         duration = anchor.media_duration or 0
         if position < 2 or (duration and position > duration - 2):
             return
@@ -402,9 +470,7 @@ class SonosBridgeManager:
         content = st.attributes.get("media_content_id") or ""
         if not content:
             return
-        in_grace = (
-            self.hass.loop.time() - self._sent_at.get(sonos, 0) < FOREIGN_GRACE_S
-        )
+        in_grace = self.hass.loop.time() - self._sent_at.get(sonos, 0) < FOREIGN_GRACE_S
         observed = self._observed.get(sonos)
         if in_grace or observed is None:
             # Whatever the Sonos plays right after our start is our stream.
@@ -456,17 +522,22 @@ _PROXY_PASSTHROUGH = (
     | MediaPlayerEntityFeature.CLEAR_PLAYLIST
 )
 
-_PROXY_ATTACHED = (
+# While attached, transport buttons follow the Raumfeld zone (e.g. live radio
+# offers Stop but no Pause); volume etc. stay with the Sonos.
+_ZONE_TRANSPORT = (
     MediaPlayerEntityFeature.PLAY
     | MediaPlayerEntityFeature.PAUSE
     | MediaPlayerEntityFeature.STOP
     | MediaPlayerEntityFeature.NEXT_TRACK
     | MediaPlayerEntityFeature.PREVIOUS_TRACK
-    | MediaPlayerEntityFeature.VOLUME_SET
+)
+_PROXY_ATTACHED = (
+    MediaPlayerEntityFeature.VOLUME_SET
     | MediaPlayerEntityFeature.VOLUME_MUTE
     | MediaPlayerEntityFeature.VOLUME_STEP
     | MediaPlayerEntityFeature.PLAY_MEDIA
     | MediaPlayerEntityFeature.BROWSE_MEDIA
+    | MediaPlayerEntityFeature.GROUPING
 )
 
 
@@ -479,24 +550,11 @@ class SonosBridgePlayer(MediaPlayerEntity):
     def __init__(self, manager: SonosBridgeManager, target: str) -> None:
         self._manager = manager
         self.target = target
-        reg = er.async_get(manager.hass)
-        reg_entry = reg.async_get(target)
-        base_name = None
-        if reg_entry:
-            base_name = reg_entry.name or reg_entry.original_name
-        if not base_name and (st := manager.hass.states.get(target)):
-            base_name = st.name
-        base_name = base_name or target.split(".", 1)[-1]
-        uid = reg_entry.unique_id if reg_entry else target
+        uid, _name = bridge_identity(manager.hass, target)
         self._attr_has_entity_name = True
         self._attr_name = None  # entity is named after its device
         self._attr_unique_id = f"sonos_bridge_{uid}"
-        self._attr_device_info = {
-            "identifiers": {(DOMAIN, f"sonos_bridge_{uid}")},
-            "name": f"{base_name} (Raumfeld)",
-            "manufacturer": "Sonos",
-            "model": "Raumfeld zone bridge",
-        }
+        self._attr_device_info = bridge_device_info(manager.hass, target)
 
     # -------------------------------------------------------------- lifecycle
 
@@ -548,8 +606,9 @@ class SonosBridgePlayer(MediaPlayerEntity):
 
     @property
     def supported_features(self) -> MediaPlayerEntityFeature:
-        if self._manager.anchor_of(self.target):
-            return _PROXY_ATTACHED | MediaPlayerEntityFeature.GROUPING
+        if (anchor := self._anchor) is not None:
+            zone = MediaPlayerEntityFeature(anchor.supported_features or 0)
+            return (zone & _ZONE_TRANSPORT) | _PROXY_ATTACHED
         raw = self._attr("supported_features") or 0
         return (
             MediaPlayerEntityFeature(raw) & _PROXY_PASSTHROUGH
