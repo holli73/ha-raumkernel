@@ -105,6 +105,10 @@ class SonosBridgeManager:
         # coordinator sonos entity_id -> URI we last started on it
         self._sent: dict[str, str] = {}
         self._sent_at: dict[str, float] = {}
+        # coordinator -> content id the Sonos reported for our stream.  Sonos
+        # resolves redirects / playlists (e.g. TuneIn Tune.ashx → real stream
+        # URL), so this often differs from what we sent.
+        self._observed: dict[str, str] = {}
         # anchor UDN -> (state, uri) seen at the last sync
         self._anchor_seen: dict[str, tuple[str | None, str]] = {}
         # sonos entities we put into a native Sonos group ourselves
@@ -209,6 +213,7 @@ class SonosBridgeManager:
         _LOGGER.info("Sonos bridge: detaching %s from Raumfeld room %s", sonos, anchor)
         self._save()
         self._sent.pop(sonos, None)
+        self._observed.pop(sonos, None)
         self.status[sonos] = STATUS_IDLE
         if sonos in self._bridge_grouped:
             self._bridge_grouped.discard(sonos)
@@ -335,6 +340,7 @@ class SonosBridgeManager:
         _LOGGER.info("Sonos bridge: %s ← %s (%s)", coordinator, sonos_uri, anchor.name)
         self._sent[coordinator] = uri
         self._sent_at[coordinator] = self.hass.loop.time()
+        self._observed.pop(coordinator, None)
         ok = await self._call(
             "play_media",
             coordinator,
@@ -390,21 +396,28 @@ class SonosBridgeManager:
         """Detach if someone started different content on the Sonos itself."""
         if sonos not in self._attached or sonos not in self._sent:
             return
-        if self.hass.loop.time() - self._sent_at.get(sonos, 0) < FOREIGN_GRACE_S:
-            return
         st = self.hass.states.get(sonos)
         if not st or st.state != MediaPlayerState.PLAYING:
             return
         content = st.attributes.get("media_content_id") or ""
         if not content:
             return
-        if _uri_core(self._sent[sonos]) not in content:
-            _LOGGER.info(
-                "Sonos bridge: %s plays foreign content (%s), leaving Raumfeld zone",
-                sonos,
-                content[:80],
-            )
-            self.hass.async_create_task(self.async_detach(sonos, stop=False))
+        in_grace = (
+            self.hass.loop.time() - self._sent_at.get(sonos, 0) < FOREIGN_GRACE_S
+        )
+        observed = self._observed.get(sonos)
+        if in_grace or observed is None:
+            # Whatever the Sonos plays right after our start is our stream.
+            self._observed[sonos] = content
+            return
+        if content == observed or _uri_core(self._sent[sonos]) in content:
+            return
+        _LOGGER.info(
+            "Sonos bridge: %s switched to other content (%s), leaving Raumfeld zone",
+            sonos,
+            content[:80],
+        )
+        self.hass.async_create_task(self.async_detach(sonos, stop=False))
 
     # --------------------------------------------------------------- helpers
 
@@ -475,11 +488,12 @@ class SonosBridgePlayer(MediaPlayerEntity):
             base_name = st.name
         base_name = base_name or target.split(".", 1)[-1]
         uid = reg_entry.unique_id if reg_entry else target
-        self._attr_name = f"{base_name} (Raumfeld)"
+        self._attr_has_entity_name = True
+        self._attr_name = None  # entity is named after its device
         self._attr_unique_id = f"sonos_bridge_{uid}"
         self._attr_device_info = {
             "identifiers": {(DOMAIN, f"sonos_bridge_{uid}")},
-            "name": f"{base_name} (Raumfeld bridge)",
+            "name": f"{base_name} (Raumfeld)",
             "manufacturer": "Sonos",
             "model": "Raumfeld zone bridge",
         }
