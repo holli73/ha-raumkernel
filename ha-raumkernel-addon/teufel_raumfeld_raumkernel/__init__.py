@@ -7,6 +7,7 @@ from homeassistant.const import CONF_HOST, CONF_PORT, Platform
 from homeassistant.core import HomeAssistant
 
 from .api import RaumfeldApiClient
+from .bridge import SonosBridgeManager
 from .const import DOMAIN
 
 _LOGGER = logging.getLogger(__name__)
@@ -30,6 +31,12 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
 
     hass.data[DOMAIN][entry.entry_id] = client
 
+    bridge = SonosBridgeManager(hass, entry, client)
+    await bridge.async_load()
+    hass.data.setdefault(f"{DOMAIN}_bridge", {})[entry.entry_id] = bridge
+
+    entry.async_on_unload(entry.add_update_listener(_async_options_updated))
+
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
 
     return True
@@ -42,5 +49,13 @@ async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     ):
         client = hass.data[DOMAIN].pop(entry.entry_id)
         await client.close()
+        bridge = hass.data.get(f"{DOMAIN}_bridge", {}).pop(entry.entry_id, None)
+        if bridge:
+            bridge.async_unload()
 
     return unload_ok
+
+
+async def _async_options_updated(hass: HomeAssistant, entry: ConfigEntry) -> None:
+    """Reload when the Sonos bridge selection changes."""
+    await hass.config_entries.async_reload(entry.entry_id)

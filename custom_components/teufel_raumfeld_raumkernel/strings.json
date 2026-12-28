@@ -20,5 +20,16 @@
     "abort": {
       "already_configured": "Device is already configured"
     }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Sonos bridge",
+        "description": "Select Sonos speakers that should be groupable with Raumfeld rooms. Each one gets a proxy player in this integration that can join Raumfeld zones. Sync is approximate (separate streams), and only sources with a plain HTTP stream (radio, local library) can be mirrored; Spotify Connect cannot.",
+        "data": {
+          "sonos_entities": "Sonos players"
+        }
+      }
+    }
   }
 }

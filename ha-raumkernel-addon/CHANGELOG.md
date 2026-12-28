@@ -1,3 +1,13 @@
+## 1.3.32
+
+- New: **Sonos bridge** — group Sonos speakers with Raumfeld rooms.
+  Select Sonos players (from HA's Sonos integration) in the integration options;
+  each gets a `<name> (Raumfeld)` proxy player that appears in the Raumfeld join
+  dialog. A joined Sonos mirrors the zone: current stream/track URI, play / pause /
+  stop, track changes and (for tracks) the playback position. Several Sonos in
+  the same zone form a native Sonos group. Sync with Raumfeld is approximate;
+  only HTTP sources (radio, library) can be mirrored, not Spotify Connect / Line-in.
+
 ## 1.3.31
 
 - Fix (`TypeError: data.log.includes is not a function`): the logger suppression
