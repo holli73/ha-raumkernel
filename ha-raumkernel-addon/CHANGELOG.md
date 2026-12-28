@@ -7,6 +7,10 @@
   stop, track changes and (for tracks) the playback position. Several Sonos in
   the same zone form a native Sonos group. Sync with Raumfeld is approximate;
   only HTTP sources (radio, library) can be mirrored, not Spotify Connect / Line-in.
+- Sonos bridge: `Sync offset` per Sonos (relay through HA shifts radio streams;
+  negative = Sonos earlier). Proxy shows the zone's transport buttons.
+- Fix: unloading/reloading the integration failed (`async_unload_platforms`
+  called with an extra argument).
 
 ## 1.3.31
 

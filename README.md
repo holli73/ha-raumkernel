@@ -115,8 +115,18 @@ for tracks. Transport controls on the proxy control the Raumfeld zone; volume
 controls the Sonos. Playing other content on the proxy (or on the Sonos itself)
 leaves the zone. Multiple Sonos in one zone are grouped natively by Sonos.
 
-Limitations: the two systems use independent streams, so expect a small offset
-between Raumfeld and Sonos (fine for separate rooms, audible within one room).
+**Sync offset:** each bridged Sonos gets a `Sync offset` number entity (seconds).
+Raumfeld and Sonos buffer streams differently, so they drift apart by a constant
+amount (typically 1–2 s, Sonos behind). With a non-zero offset the Sonos fetches
+radio streams through a small relay in Home Assistant: a negative value drops the
+start of the server's connect burst (Sonos plays earlier), a positive value holds
+the stream back (Sonos plays later). Adjust it by ear while playing; −1.5 s is a
+good starting point. For tracks the offset is applied to the seek position. With
+the relay active the Sonos app shows Home Assistant as the source; the proxy player
+in HA still shows the station and title.
+
+Limitations: the two systems use independent streams, so sync is close but not
+sample-accurate.
 Only sources with an HTTP stream can be mirrored (TuneIn/radio, Raumfeld library,
 URLs); Spotify Connect and Line-in cannot. The proxy attribute `bridge_status`
 shows `mirroring`, `idle`, `unsupported_source` or `error`.
