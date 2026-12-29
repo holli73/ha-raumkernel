@@ -1,3 +1,11 @@
+## 1.4.0
+
+First release of the holli73 fork, based on 1.2.23.
+
+- **Feature**: Sonos bridge: group Sonos speakers with Raumfeld rooms.
+- **Feature**: Line-ins play on Sonos and Raumfeld together, kept in sync automatically.
+- **Feature**: Network line-ins, e.g. a Raspberry Pi as a Bluetooth receiver (`bluetooth-receiver/`).
+
 ## 1.2.23
 
 - **Fix**: Starting playback or loading a station, URL, or favorite on a speaker that previously left a group (or has no zone) now properly creates a standalone zone and wakes the speaker itself instead of targeting the former group (#84).

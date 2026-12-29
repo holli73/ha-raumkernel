@@ -6,6 +6,7 @@
     "media_source"
   ],
   "codeowners": [
+    "@holli73",
     "@ulilicht"
   ],
   "config_flow": true,
@@ -14,10 +15,10 @@
     "http",
     "repairs"
   ],
-  "documentation": "https://github.com/ulilicht/ha-raumkernel",
+  "documentation": "https://github.com/holli73/ha-raumkernel",
   "integration_type": "hub",
   "iot_class": "local_push",
-  "issue_tracker": "https://github.com/ulilicht/ha-raumkernel/issues",
+  "issue_tracker": "https://github.com/holli73/ha-raumkernel/issues",
   "requirements": [],
-  "version": "1.2.23"
+  "version": "1.4.0"
 }

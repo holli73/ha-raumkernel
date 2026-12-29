@@ -1,5 +1,10 @@
 # Home Assistant Add-on & Integration for Teufel Raumfeld devices
 
+> **This is a fork** of [ulilicht/ha-raumkernel](https://github.com/ulilicht/ha-raumkernel).
+> It adds a [Sonos bridge](#grouping-sonos-speakers-with-raumfeld-rooms-sonos-bridge) with
+> line-in support and a [Bluetooth receiver](bluetooth-receiver/) for a Raspberry Pi.
+> Use either this add-on or the original one, never both at the same time.
+
 This project provides a Home Assistant integration for Teufel Raumfeld devices, based on `node-raumkernel`.
 
 - ⚠️ **Pre-release:** _This project is currently in a pre-release state. Use at your own risk._
@@ -24,9 +29,9 @@ It consists of:
 ### Option A: Bundled Installation of Add-on and Integration
 
 1. In Home Assistant, go to **Settings > Add-ons > Add-on Store**.
-2. Add [this repository](https://my.home-assistant.io/redirect/supervisor_add_addon_repository/?repository_url=https%3A%2F%2Fgithub.com%2Fulilicht%2Fha-raumkernel) to Homeassistant and install the **Raumkernel: Addon for Raumfeld devices**:
+2. Add [this repository](https://my.home-assistant.io/redirect/supervisor_add_addon_repository/?repository_url=https%3A%2F%2Fgithub.com%2Fholli73%2Fha-raumkernel) to Homeassistant and install the **Raumkernel: Addon for Raumfeld devices**:
 
-[![add Repository to Home Assistant and Install Add-on](https://my.home-assistant.io/badges/supervisor_addon.svg)](https://my.home-assistant.io/redirect/supervisor_addon/?addon=4161e1f2_ha-raumkernel-addon&repository_url=https%3A%2F%2Fgithub.com%2Fulilicht%2Fha-raumkernel)
+[![add Repository to Home Assistant and Install Add-on](https://my.home-assistant.io/badges/supervisor_addon.svg)](https://my.home-assistant.io/redirect/supervisor_addon/?addon=2c8ad2bd_ha-raumkernel-addon&repository_url=https%3A%2F%2Fgithub.com%2Fholli73%2Fha-raumkernel)
 
 4. Start the Add-on. It will automatically install the integration on first startup.
 5. Restart Home Assistant.
@@ -37,9 +42,9 @@ It consists of:
 #### 1. Install the Add-on
 
 1. In Home Assistant, go to **Settings > Add-ons > Add-on Store**.
-2. Add [this repository](https://my.home-assistant.io/redirect/supervisor_add_addon_repository/?repository_url=https%3A%2F%2Fgithub.com%2Fulilicht%2Fha-raumkernel) to Homeassistant and install the **Raumkernel: Addon for Raumfeld devices**:
+2. Add [this repository](https://my.home-assistant.io/redirect/supervisor_add_addon_repository/?repository_url=https%3A%2F%2Fgithub.com%2Fholli73%2Fha-raumkernel) to Homeassistant and install the **Raumkernel: Addon for Raumfeld devices**:
 
-[![add Repository to Home Assistant and Install Add-on](https://my.home-assistant.io/badges/supervisor_addon.svg)](https://my.home-assistant.io/redirect/supervisor_addon/?addon=4161e1f2_ha-raumkernel-addon&repository_url=https%3A%2F%2Fgithub.com%2Fulilicht%2Fha-raumkernel)
+[![add Repository to Home Assistant and Install Add-on](https://my.home-assistant.io/badges/supervisor_addon.svg)](https://my.home-assistant.io/redirect/supervisor_addon/?addon=2c8ad2bd_ha-raumkernel-addon&repository_url=https%3A%2F%2Fgithub.com%2Fholli73%2Fha-raumkernel)
 
 3. Check the configuration: Disable automatic installation of the integration.
 4. **Start** the Add-on. It will be available unter your homeassistant IP on the configured port, e.g. http://homeassistant.local:3000
@@ -47,7 +52,7 @@ It consists of:
 #### 2. Install the Integration through HACS
 
 1. Ensure the Add-on is running.
-2. In HACS, add this repository [https://github.com/ulilicht/ha-raumkernel](https://github.com/ulilicht/ha-raumkernel) as a **Custom Repository** (Type: Integration).
+2. In HACS, add this repository [https://github.com/holli73/ha-raumkernel](https://github.com/holli73/ha-raumkernel) as a **Custom Repository** (Type: Integration).
 3. Restart Home Assistant.
 4. Go to **Settings > Devices & Services > Add Integration** and search for **Raumkernel: Integration for Teufel Raumfeld devices**.
 5. Install the integration. On first start, you will be asked for the adress of your Addon - default is localhost:3000.
@@ -76,7 +81,7 @@ The server will be available at `http://<your-docker-host>:3000`.
 
 #### 2. Install the Integration
 
-1. In HACS, add this repository [https://github.com/ulilicht/ha-raumkernel](https://github.com/ulilicht/ha-raumkernel) as a **Custom Repository** (Type: Integration).
+1. In HACS, add this repository [https://github.com/holli73/ha-raumkernel](https://github.com/holli73/ha-raumkernel) as a **Custom Repository** (Type: Integration).
 2. Install the `Raumkernel` extension
 3. Restart Home Assistant.
 4. Go to **Settings > Devices & Services > Add Integration** and search for **Raumkernel**.
@@ -138,6 +143,7 @@ leaves, the zone returns to its direct line-in.
 players, which can play them without any Raumfeld room.
 Raumfeld rooms grouped from the proxy player then join in. Any receiver that
 offers a live FLAC stream at such an address works, not only Raumfeld devices.
+[bluetooth-receiver/](bluetooth-receiver/) turns a Raspberry Pi into one.
 
 **Sonos as master (shared music folder):** if the Sonos plays a track from a
 network share that the Raumfeld library indexes too, and you group Raumfeld rooms

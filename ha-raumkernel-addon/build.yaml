@@ -5,7 +5,7 @@ build_from:
 labels:
   org.opencontainers.image.title: "Teufel Raumfeld (Raumkernel Addon)"
   org.opencontainers.image.description: "Teufel Raumfeld (Raumkernel Addon) to bridge Raumfeld devices to Home Assistant"
-  org.opencontainers.image.source: "https://github.com/ulilicht/ha-raumkernel"
+  org.opencontainers.image.source: "https://github.com/holli73/ha-raumkernel"
   org.opencontainers.image.licenses: "MIT"
 args:
   TEMPIO_VERSION: "2021.09.0"

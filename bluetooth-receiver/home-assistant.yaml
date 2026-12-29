@@ -1,0 +1,67 @@
+# Bluetooth receiver in the living room (example).
+# Include it as a package, see README.md. Replace 192.168.1.50 with your address.
+
+rest_command:
+  bt_receiver_pairing:
+    url: "http://192.168.1.50:8888/pairing?minutes={{ minutes }}"
+    method: post
+    timeout: 15
+  bt_receiver_disconnect:
+    url: "http://192.168.1.50:8888/disconnect"
+    method: post
+    timeout: 15
+
+rest:
+  - resource: "http://192.168.1.50:8888/status"
+    scan_interval: 10
+    timeout: 5
+    binary_sensor:
+      - name: "BT Receiver Pairing"
+        unique_id: bt_receiver_pairing_open
+        value_template: "{{ value_json.pairing }}"
+      - name: "BT Receiver Playing"
+        unique_id: bt_receiver_playing
+        value_template: "{{ value_json.playing }}"
+    sensor:
+      - name: "BT Receiver Device"
+        unique_id: bt_receiver_device
+        icon: mdi:cellphone-sound
+        value_template: "{{ value_json.device or 'Nobody connected' }}"
+      - name: "BT Receiver Pairing Minutes"
+        unique_id: bt_receiver_pairing_minutes
+        icon: mdi:timer-outline
+        unit_of_measurement: min
+        value_template: "{{ (value_json.pairing_seconds_left / 60) | round(0, 'ceil') }}"
+
+template:
+  - switch:
+      - name: "Guests can connect"
+        unique_id: bt_receiver_guests
+        default_entity_id: switch.bt_receiver_guests
+        icon: mdi:bluetooth-connect
+        availability: "{{ has_value('binary_sensor.bt_receiver_pairing') }}"
+        state: "{{ is_state('binary_sensor.bt_receiver_pairing', 'on') }}"
+        turn_on:
+          - action: rest_command.bt_receiver_pairing
+            data:
+              minutes: 15
+          - action: homeassistant.update_entity
+            data:
+              entity_id: binary_sensor.bt_receiver_pairing
+        turn_off:
+          - action: rest_command.bt_receiver_pairing
+            data:
+              minutes: 0
+          - action: homeassistant.update_entity
+            data:
+              entity_id: binary_sensor.bt_receiver_pairing
+  - button:
+      - name: "Disconnect Bluetooth"
+        unique_id: bt_receiver_disconnect
+        default_entity_id: button.bt_receiver_disconnect
+        icon: mdi:bluetooth-off
+        press:
+          - action: rest_command.bt_receiver_disconnect
+          - action: homeassistant.update_entity
+            data:
+              entity_id: sensor.bt_receiver_device

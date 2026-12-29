@@ -8,7 +8,7 @@
 
 services:
   raumkernel:
-    image: ghcr.io/ulilicht/ha-raumkernel:main
+    image: ghcr.io/holli73/ha-raumkernel:main
     container_name: raumkernel
     restart: unless-stopped
     network_mode: host
