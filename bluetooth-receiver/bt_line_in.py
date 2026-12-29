@@ -41,9 +41,20 @@ QUIET = b"".join(
 )
 
 FLAC = [
-    "stdbuf", "-o0", "flac", "--silent", "--stdout", "--force-raw-format", "--endian=little",
-    "--sign=signed", "--channels=2", "--bps=16", f"--sample-rate={RATE}",
-    "--compression-level-2", "--blocksize=1152", "-",
+    "stdbuf",
+    "-o0",
+    "flac",
+    "--silent",
+    "--stdout",
+    "--force-raw-format",
+    "--endian=little",
+    "--sign=signed",
+    "--channels=2",
+    "--bps=16",
+    f"--sample-rate={RATE}",
+    "--compression-level-2",
+    "--blocksize=1152",
+    "-",
 ]
 
 log = logging.getLogger("bt-line-in")
@@ -103,7 +114,9 @@ class Receiver:
             self.device = await self._device_name(path)
             log.info("connected: %s", self.device)
             proc = await asyncio.create_subprocess_exec(
-                BTCTL, "open", path,
+                BTCTL,
+                "open",
+                path,
                 stdin=asyncio.subprocess.DEVNULL,
                 stdout=asyncio.subprocess.PIPE,
             )
@@ -206,7 +219,9 @@ class Receiver:
     async def disconnect(self) -> None:
         """Disconnect every connected device; they stay paired."""
         connected = await run("bluetoothctl", "devices", "Connected")
-        for mac in re.findall(r"^Device ((?:[0-9A-F]{2}:){5}[0-9A-F]{2})", connected, re.M):
+        for mac in re.findall(
+            r"^Device ((?:[0-9A-F]{2}:){5}[0-9A-F]{2})", connected, re.M
+        ):
             await run("bluetoothctl", "disconnect", mac)
             log.info("disconnected on request: %s", mac)
         for _ in range(20):  # until the audio connection is gone, too
