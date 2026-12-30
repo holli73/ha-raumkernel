@@ -1,6 +1,12 @@
 # Bluetooth receiver in the living room (example).
 # Include it as a package, see README.md. Replace 192.168.1.50 with your address.
 
+# The Pi may be unplugged: no error in the log at every status request.
+logger:
+  filters:
+    homeassistant.components.rest.data:
+      - "192[.]168[.]1[.]50:8888/status"
+
 rest_command:
   bt_receiver_pairing:
     url: "http://192.168.1.50:8888/pairing?minutes={{ minutes }}"
@@ -34,6 +40,13 @@ rest:
         value_template: "{{ (value_json.pairing_seconds_left / 60) | round(0, 'ceil') }}"
 
 template:
+  - sensor:
+      # Offline while the Pi is unplugged.
+      - name: "BT Receiver Status"
+        unique_id: bt_receiver_status
+        default_entity_id: sensor.bt_receiver_status
+        icon: "{{ 'mdi:speaker-bluetooth' if has_value('binary_sensor.bt_receiver_pairing') else 'mdi:power-plug-off' }}"
+        state: "{{ 'Online' if has_value('binary_sensor.bt_receiver_pairing') else 'Offline' }}"
   - switch:
       - name: "Guests can connect"
         unique_id: bt_receiver_guests
@@ -60,6 +73,7 @@ template:
         unique_id: bt_receiver_disconnect
         default_entity_id: button.bt_receiver_disconnect
         icon: mdi:bluetooth-off
+        availability: "{{ has_value('binary_sensor.bt_receiver_pairing') }}"
         press:
           - action: rest_command.bt_receiver_disconnect
           - action: homeassistant.update_entity

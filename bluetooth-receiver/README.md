@@ -24,6 +24,26 @@ Then open **Settings → Devices & services → Raumkernel → Configure** in Ho
 Assistant and add a network line-in: `Kitchen Bluetooth = 192.168.1.50`. It is now
 a source of all Raumfeld rooms and of the `(Raumfeld)` Sonos players.
 
+## Read-only mode: unplug at any time
+
+```bash
+sudo bt-line-in-readonly on    # restarts the Pi
+```
+
+Nothing is written to the SD card any more, so pulling the plug cannot corrupt it.
+The only exception: when a new phone has been paired, its key is saved within about
+10 seconds, and the card is writable for that moment. Do not unplug right after
+pairing. All other changes are lost at a restart. To update, switch it off first:
+
+```bash
+sudo bt-line-in-readonly off   # restarts the Pi
+sudo ./install.sh "Kitchen Music"
+sudo bt-line-in-readonly on
+```
+
+`install.sh` also turns off the daily package updates; run `sudo apt update && sudo apt
+upgrade` by hand now and then, after `install.sh` and before switching it on again.
+
 ## HTTP interface (port 8888)
 
 | Request | Purpose |
@@ -40,7 +60,7 @@ make the port reachable from the internet.
 ## Guest switch in Home Assistant
 
 [home-assistant.yaml](home-assistant.yaml) adds a "Guests can connect" switch, a
-disconnect button and status sensors. Copy it to `/config/bt_receiver.yaml`, set the
+disconnect button and status sensors (including online / offline). Copy it to `/config/bt_receiver.yaml`, set the
 address, add this to `configuration.yaml` and restart Home Assistant:
 
 ```yaml
